@@ -1,10 +1,8 @@
+
 name: Android Cloud Build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -12,12 +10,13 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -25,14 +24,42 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Detect Android Project
+        id: detect
+        shell: bash
+        run: |
+          echo "Searching for Gradle wrapper..."
+
+          WRAPPER=$(find . \
+            -type f \
+            -name gradlew \
+            -not -path './.git/*' \
+            -print -quit)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "::error::gradlew not found in repository"
+            echo "Searching for Gradle project files..."
+            find . -maxdepth 5 \
+              \( -name settings.gradle -o -name settings.gradle.kts \) \
+              -print
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$WRAPPER")
+
+          echo "Project directory: $PROJECT_DIR"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+          chmod +x "$WRAPPER"
+
       - name: Build APK
         run: |
-          chmod +x gradlew
+          cd "${{ steps.detect.outputs.project_dir }}"
           ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Android-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
