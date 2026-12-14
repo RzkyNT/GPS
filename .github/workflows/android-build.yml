@@ -1,4 +1,3 @@
-
 name: Android Cloud Build
 
 on:
@@ -10,10 +9,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -23,39 +21,28 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
 
       - name: Detect Android Project
         id: detect
         shell: bash
         run: |
-          echo "Searching for Gradle wrapper..."
+          SETTINGS=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path './.git/*' -print -quit)
 
-          WRAPPER=$(find . \
-            -type f \
-            -name gradlew \
-            -not -path './.git/*' \
-            -print -quit)
-
-          if [ -z "$WRAPPER" ]; then
-            echo "::error::gradlew not found in repository"
-            echo "Searching for Gradle project files..."
-            find . -maxdepth 5 \
-              \( -name settings.gradle -o -name settings.gradle.kts \) \
-              -print
+          if [ -z "$SETTINGS" ]; then
+            echo "::error::settings.gradle(.kts) not found"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$WRAPPER")
-
-          echo "Project directory: $PROJECT_DIR"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "Project: $PROJECT_DIR"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
-          chmod +x "$WRAPPER"
 
       - name: Build APK
         run: |
           cd "${{ steps.detect.outputs.project_dir }}"
-          ./gradlew assembleDebug
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
