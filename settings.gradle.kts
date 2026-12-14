@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "GPSChanger"
-include ':app'
+include(":app")
